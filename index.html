@@ -292,7 +292,7 @@ async function loadForecast() {
 
     const now = new Date();
     document.getElementById("updateTime").textContent = `更新: ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
-    renderTable();
+    ();
   } catch (err) {
     resultArea.innerHTML = `<div class="loading" style="color:red;">データ取得エラー: ${err.message}</div>`;
   }
@@ -391,8 +391,14 @@ function renderTable() {
     ${showProb ? '<th>降水確率</th>' : ''}
   </tr></thead><tbody>`;
 
-  rows.forEach(r => {
-    html += `<tr>
+  let prevYmd = ""; // ← 追加：前の行の日付を記憶
+
+  rows.forEach((r, idx) => {
+    // ↓ 追加：2行目以降で、前の行と日付（r.ymd）が変わったら day-border クラスをつける
+    const isDayChange = (idx > 0 && r.ymd !== prevYmd);
+    prevYmd = r.ymd;
+
+    html += `<tr class="${isDayChange ? 'day-border' : ''}">
       <td class="${r.dateBg}">${r.dateLabel}</td>
       <td>${r.tide}</td>
       <td class="${getColorClass(r.score, 'score')}" style="font-weight:bold;">${r.score}</td>
