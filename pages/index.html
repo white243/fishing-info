@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>釣行海況・出航判断ナビ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --bg-main: #f4f7f9;
@@ -130,6 +132,7 @@
     <button class="btn-accent" onclick="loadForecast()">◇ 更新</button>
   </div>
 </header>
+
 <div id="mapPanel" class="panel">
   <div style="font-size:12px; color:#444; margin-bottom:6px;">
     ▼ 地図をタップしてポイント指定、またはGoogleマップのURL/座標（35.56, 133.32）を貼り付け
@@ -168,26 +171,7 @@
 <div id="resultArea" class="table-wrap">
   <div class="loading">データを読み込み中...</div>
 </div>
-
 <script>
-// ==========================================
-// 0. Leaflet（地図ライブラリ）を文字列分割で安全に動的読み込み
-// ==========================================
-(function loadLeafletAssets() {
-  const cdnBase = "https" + "://unpkg." + "com/leaflet" + "@1.9.4/dist/";
-  const linkEl = document.createElement("link");
-  linkEl.rel = "stylesheet";
-  linkEl.href = cdnBase + "leaflet" + ".css";
-  document.head.appendChild(linkEl);
-
-  const scriptEl = document.createElement("script");
-  scriptEl.src = cdnBase + "leaflet" + ".js";
-  scriptEl.onload = () => {
-    if (document.getElementById("mapPanel").classList.contains("active")) initMap();
-  };
-  document.head.appendChild(scriptEl);
-})();
-
 // ==========================================
 // 1. 初期データ・定数
 // ==========================================
@@ -277,6 +261,7 @@ function getTideAndMoonInfo(dt, lon) {
     lowStr: lowTimes.map(formatHm).join(" / ") || "-"
   };
 }
+
 function degToDir(deg) {
   if (deg === null || deg === undefined) return "-";
   const dirs = [
@@ -383,7 +368,6 @@ async function loadForecast() {
     resultArea.innerHTML = `<div class="loading" style="color:red;">データ取得エラー: ${err.message}</div>`;
   }
 }
-
 function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   const mMap = {};
   if (mHourly && mHourly.time) {
@@ -455,6 +439,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   });
   return rows;
 }
+
 function getColorClass(val, key) {
   if (val === null || val === undefined || val === "-") return "";
   const t = thresholds[key];
@@ -537,11 +522,9 @@ function updatePointActionButtons() {
 }
 
 function initMap() {
-  if (typeof L === "undefined") return;
   if (map) { setTimeout(() => map.invalidateSize(), 100); return; }
   map = L.map('map').setView([selectedLat, selectedLon], 11);
-  const tileUrl = "https" + "://{s}.tile." + "openstreetmap.org/" + "{z}/{x}/{y}.png";
-  L.tileLayer(tileUrl, {
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap'
   }).addTo(map);
   marker = L.marker([selectedLat, selectedLon]).addTo(map);
@@ -703,6 +686,7 @@ function resetThresholds() {
   renderTable();
 }
 
+// 初期起動
 renderPointSelect();
 loadForecast();
 </script>
