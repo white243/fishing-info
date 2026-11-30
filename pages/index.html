@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>釣行海況・出航判断ナビ 0.0</title>
+<title>釣行海況・出航判断ナビ</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -29,14 +29,15 @@
   }
   .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .header-title { font-weight: bold; font-size: 16px; }
-  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   button, select {
     padding: 7px 10px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer;
   }
-  select { background: #fff; color: #222; font-weight: bold; flex: 1; min-width: 140px; }
+  select { background: #fff; color: #222; font-weight: bold; flex: 1; min-width: 130px; }
   .btn-sub { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.4); }
   .btn-sub:active { background: rgba(255,255,255,0.4); }
   .btn-accent { background: #ff9800; color: #fff; font-weight: bold; }
+  .btn-danger { background: #d32f2f; color: #fff; font-weight: bold; }
 
   .panel {
     display: none; background: #fff; padding: 12px; border-bottom: 2px solid #ccc;
@@ -85,7 +86,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ</div>
+    <div class="header-title">◇ 釣行海況ナビ0.02</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -94,13 +95,15 @@
   </div>
   <div class="btn-group">
     <select id="pointSelect" onchange="onSelectPoint()"></select>
+    <button id="btnRenamePoint" class="btn-sub" style="display:none;" onclick="renameCustomPoint()">名称変更</button>
+    <button id="btnDeletePoint" class="btn-danger" style="display:none;" onclick="deleteCustomPoint()">削除</button>
     <button class="btn-accent" onclick="loadForecast()">◇ 更新</button>
   </div>
 </header>
 
 <div id="mapPanel" class="panel">
   <div style="font-size:12px; color:#444; margin-bottom:6px;">
-    ▼ 地図をタップしてポイント指定、またはGoogleマップのURL/座標を貼り付け
+    ▼ 地図をタップしてポイント指定、またはGoogleマップのURL/座標（35.56, 133.32）を貼り付け
   </div>
   <div id="map"></div>
   <div class="input-row">
@@ -136,18 +139,17 @@
 <div id="resultArea" class="table-wrap">
   <div class="loading">データを読み込み中...</div>
 </div>
-
 <script>
 // ==========================================
 // 1. 初期データ・定数
 // ==========================================
 const DEFAULT_POINTS = [
-  { name: "和田礁", lat: 35.512, lon: 133.314 },
-  { name: "沖の御前", lat: 35.5895, lon: 133.351 },
-  { name: "赤碕沖", lat: 35.602, lon: 133.663 },
-  { name: "カンナカ", lat: 35.761, lon: 133.055 },
-  { name: "八里ヶ瀬", lat: 35.005, lon: 131.139 },
-  { name: "須佐沖", lat: 34.64, lon: 131.575 }
+  { name: "和田礁", lat: 35.512, lon: 133.314, isDefault: true },
+  { name: "沖の御前", lat: 35.5895, lon: 133.351, isDefault: true },
+  { name: "赤碕沖", lat: 35.602, lon: 133.663, isDefault: true },
+  { name: "カンナカ", lat: 35.761, lon: 133.055, isDefault: true },
+  { name: "八里ヶ瀬", lat: 35.005, lon: 131.139, isDefault: true },
+  { name: "須佐沖", lat: 34.64, lon: 131.575, isDefault: true }
 ];
 
 const DEFAULT_THRESHOLDS = {
@@ -170,13 +172,16 @@ const HOLIDAYS = new Set([
   "2027/11/03","2027/11/23"
 ]);
 
-let savedPoints = [...DEFAULT_POINTS];
+let customPoints = JSON.parse(localStorage.getItem("bw_custom_points")) || [];
+let allPoints = [...customPoints, ...DEFAULT_POINTS];
+
 let thresholds = JSON.parse(localStorage.getItem("bw_thresholds")) || JSON.parse(JSON.stringify(DEFAULT_THRESHOLDS));
 let currentModel = "std";
 let cachedData = null;
 let map = null, marker = null;
-let selectedLat = savedPoints[0].lat;
-let selectedLon = savedPoints[0].lon;
+let selectedLat = allPoints[0].lat;
+let selectedLon = allPoints[0].lon;
+
 // ==========================================
 // 2. 潮回り・天気・指数判定ロジック
 // ==========================================
@@ -285,6 +290,10 @@ async function loadForecast() {
       fetch(urls.mSst).then(r => r.json())
     ]);
 
+    if (!wStd.hourly || !wEcmwf.hourly) {
+      throw new Error("気象データの形式が不正です（API制限または地点エラー）");
+    }
+
     cachedData = {
       std: buildRows(wStd.hourly, mStd.hourly, 9, true),
       ecmwf: buildRows(wEcmwf.hourly, mEcmwf.hourly, 15, false, mSst.hourly)
@@ -297,7 +306,6 @@ async function loadForecast() {
     resultArea.innerHTML = `<div class="loading" style="color:red;">データ取得エラー: ${err.message}</div>`;
   }
 }
-
 function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   const mMap = {};
   if (mHourly && mHourly.time) {
@@ -391,8 +399,13 @@ function renderTable() {
     ${showProb ? '<th>降水確率</th>' : ''}
   </tr></thead><tbody>`;
 
-  rows.forEach(r => {
-    html += `<tr>
+  let prevYmd = "";
+
+  rows.forEach((r, idx) => {
+    const isDayChange = (idx > 0 && r.ymd !== prevYmd);
+    prevYmd = r.ymd;
+
+    html += `<tr class="${isDayChange ? 'day-border' : ''}">
       <td class="${r.dateBg}">${r.dateLabel}</td>
       <td>${r.tide}</td>
       <td class="${getColorClass(r.score, 'score')}" style="font-weight:bold;">${r.score}</td>
@@ -416,8 +429,21 @@ function renderTable() {
 }
 
 // ==========================================
-// 4. 地図選択・Googleマップ座標抽出・UI操作
+// 4. 地図選択・ポイント管理・UI操作
 // ==========================================
+function syncAllPoints() {
+  allPoints = [...customPoints, ...DEFAULT_POINTS];
+  localStorage.setItem("bw_custom_points", JSON.stringify(customPoints));
+}
+
+function updatePointActionButtons() {
+  const idx = parseInt(document.getElementById("pointSelect").value, 10);
+  const pt = allPoints[idx];
+  const isCustom = pt && !pt.isDefault;
+  document.getElementById("btnRenamePoint").style.display = isCustom ? "inline-block" : "none";
+  document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
+}
+
 function initMap() {
   if (map) { setTimeout(() => map.invalidateSize(), 100); return; }
   map = L.map('map').setView([selectedLat, selectedLon], 11);
@@ -457,12 +483,47 @@ function parseGmapInput() {
 }
 
 function saveAndFetchPoint() {
-  const name = document.getElementById("pointNameInput").value.trim() || `一時地点 (${selectedLat.toFixed(3)}, ${selectedLon.toFixed(3)})`;
-  savedPoints.unshift({ name, lat: selectedLat, lon: selectedLon });
+  const nameInput = document.getElementById("pointNameInput");
+  const name = nameInput.value.trim() || `マイ地点 (${selectedLat.toFixed(3)}, ${selectedLon.toFixed(3)})`;
+  
+  customPoints.unshift({ name, lat: selectedLat, lon: selectedLon, isDefault: false });
+  syncAllPoints();
   renderPointSelect();
+  
   document.getElementById("pointSelect").selectedIndex = 0;
+  updatePointActionButtons();
+  nameInput.value = "";
   togglePanel("mapPanel");
   loadForecast();
+}
+
+function renameCustomPoint() {
+  const idx = parseInt(document.getElementById("pointSelect").value, 10);
+  const pt = allPoints[idx];
+  if (!pt || pt.isDefault) return;
+
+  const newName = prompt("新しい地点名を入力してください:", pt.name);
+  if (newName !== null && newName.trim() !== "") {
+    customPoints[idx].name = newName.trim();
+    syncAllPoints();
+    renderPointSelect();
+    document.getElementById("pointSelect").selectedIndex = idx;
+    updatePointActionButtons();
+  }
+}
+
+function deleteCustomPoint() {
+  const idx = parseInt(document.getElementById("pointSelect").value, 10);
+  const pt = allPoints[idx];
+  if (!pt || pt.isDefault) return;
+
+  if (confirm(`「${pt.name}」を削除しますか？`)) {
+    customPoints.splice(idx, 1);
+    syncAllPoints();
+    renderPointSelect();
+    document.getElementById("pointSelect").selectedIndex = 0;
+    onSelectPoint();
+  }
 }
 
 function getCurrentLocation() {
@@ -500,12 +561,17 @@ function switchModel(model) {
 
 function renderPointSelect() {
   const sel = document.getElementById("pointSelect");
-  sel.innerHTML = savedPoints.map((p, idx) => `<option value="${idx}">${p.name}</option>`).join("");
+  sel.innerHTML = allPoints.map((p, idx) => {
+    const label = p.isDefault ? p.name : `★ ${p.name}`;
+    return `<option value="${idx}">${label}</option>`;
+  }).join("");
+  updatePointActionButtons();
 }
 
 function onSelectPoint() {
-  const idx = document.getElementById("pointSelect").value;
-  const pt = savedPoints[idx];
+  const idx = parseInt(document.getElementById("pointSelect").value, 10);
+  const pt = allPoints[idx];
+  updatePointActionButtons();
   if (pt) {
     selectedLat = pt.lat;
     selectedLon = pt.lon;
