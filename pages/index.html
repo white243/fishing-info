@@ -445,7 +445,15 @@ function updatePointActionButtons() {
 }
 
 function initMap() {
-  if (map) { setTimeout(() => map.invalidateSize(), 100); return; }
+  if (map) {
+    setTimeout(() => {
+      map.invalidateSize();
+      map.setView([selectedLat, selectedLon], map.getZoom());
+      marker.setLatLng([selectedLat, selectedLon]);
+      updateLatLonDisplay(selectedLat, selectedLon);
+    }, 100);
+    return;
+  }
   map = L.map('map').setView([selectedLat, selectedLon], 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap'
@@ -460,6 +468,7 @@ function initMap() {
     updateLatLonDisplay(selectedLat, selectedLon);
   });
 }
+
 
 function updateLatLonDisplay(lat, lon) {
   document.getElementById("latLonDisplay").value = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -535,11 +544,17 @@ function getCurrentLocation() {
     selectedLat = pos.coords.latitude;
     selectedLon = pos.coords.longitude;
     document.getElementById("coordInfo").textContent = `現在地 (${selectedLat.toFixed(4)}, ${selectedLon.toFixed(4)})`;
+    if (map && marker) {
+      map.setView([selectedLat, selectedLon], map.getZoom());
+      marker.setLatLng([selectedLat, selectedLon]);
+      updateLatLonDisplay(selectedLat, selectedLon);
+    }
     loadForecast();
   }, err => {
     alert("現在地の取得に失敗しました（位置情報の許可を確認してください）。");
   });
 }
+
 
 function togglePanel(id) {
   const el = document.getElementById(id);
@@ -575,9 +590,15 @@ function onSelectPoint() {
   if (pt) {
     selectedLat = pt.lat;
     selectedLon = pt.lon;
+    if (map && marker) {
+      map.setView([selectedLat, selectedLon], map.getZoom());
+      marker.setLatLng([selectedLat, selectedLon]);
+      updateLatLonDisplay(selectedLat, selectedLon);
+    }
     loadForecast();
   }
 }
+
 
 function renderThresholdInputs() {
   const container = document.getElementById("threshContainer");
