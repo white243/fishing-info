@@ -297,8 +297,7 @@ async function loadForecast() {
     wStd: apiBase + qCommon + "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,precipitation_probability,weather_code&wind_speed_unit=ms&forecast_days=10",
     mStd: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction,sea_surface_temperature&forecast_days=10",
     wEcmwf: apiBase + qCommon + "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code&wind_speed_unit=ms&forecast_days=15&models=ecmwf_ifs",
-  //  mEcmwf: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction,sea_surface_temperature&forecast_days=15"
-    mEcmwf: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction,sea_surface_temperature&forecast_days=15&models=ecmwf_wam"
+    mEcmwf: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction&forecast_days=15&models=ecmwf_wam"
   };
 
   try {
@@ -344,7 +343,12 @@ function buildRows(wHourly, mHourly, maxDays, hasProb) {
   limitDate.setDate(limitDate.getDate() + maxDays);
   const rows = [];
   wHourly.time.forEach((tStr, i) => {
-    const dt = new Date(tStr);
+    // "2026-11-30T06:00" を確実にローカル時刻として生成
+    const [datePart, timePart] = tStr.split("T");
+    const [y, m_num, d] = datePart.split("-").map(Number);
+    const [hh, mm] = timePart.split(":").map(Number);
+    const dt = new Date(y, m_num - 1, d, hh, mm);
+
     if (dt >= todayStart && dt < limitDate && targetHours.has(dt.getHours())) {
       const m = mMap[tStr] || {};
       const wind = wHourly.wind_speed_10m?.[i];
