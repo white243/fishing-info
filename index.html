@@ -324,7 +324,7 @@ async function loadForecast() {
   }
 }
 
-function buildRows(wHourly, mHourly, maxDays, hasProb) {
+function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   const mMap = {};
   if (mHourly && mHourly.time) {
     mHourly.time.forEach((t, i) => {
@@ -333,8 +333,16 @@ function buildRows(wHourly, mHourly, maxDays, hasProb) {
         period: mHourly.wave_period?.[i],
         windWave: mHourly.wind_wave_height?.[i],
         swellWave: mHourly.swell_wave_height?.[i],
-        sst: mHourly.sea_surface_temperature?.[i] // ← 追加：海水温
+        sst: mHourly.sea_surface_temperature?.[i]
       };
+    });
+  }
+
+  // ↓ 追加：別取得した海水温データのマップを作成
+  const sstMap = {};
+  if (sstHourly && sstHourly.time) {
+    sstHourly.time.forEach((t, i) => {
+      sstMap[t] = sstHourly.sea_surface_temperature?.[i];
     });
   }
 
@@ -377,7 +385,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb) {
         dateBg,
         tide: getTideName(dt),
         score, wave: m.wave, windWave: m.windWave, swellWave: m.swellWave, period: m.period,
-        wind, gust, wDir: degToDir(wDir), temp, sst: m.sst, weather: codeToWeather(wCode), precip, prob, adv
+        wind, gust, wDir: degToDir(wDir), temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob, adv
       });
     }
   });
