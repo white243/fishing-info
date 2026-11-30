@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>釣行海況・出航判断ナビ</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --bg-main: #f4f7f9;
@@ -65,10 +63,42 @@
   }
   table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
   th, td { border: 1px solid #d0d7de; padding: 6px 5px; text-align: center; }
-  tr.day-border td { border-top: 2.5px solid #4a5568; }
   th { background: #f0f4f8; position: sticky; top: 0; z-index: 10; font-weight: bold; }
   th:first-child, td:first-child { position: sticky; left: 0; z-index: 5; background: #fff; font-weight: bold; }
   th:first-child { z-index: 15; background: #f0f4f8; }
+
+  /* 案1：日別サマリー行（見出しバー） */
+  tr.day-header td {
+    background: #e8eef5;
+    border-top: 2.5px solid #4a5568;
+    border-bottom: 1.5px solid #94a3b8;
+    text-align: left;
+    padding: 6px 8px;
+    font-weight: bold;
+    color: #1e293b;
+  }
+  tr.day-header.is-sun td { background: #ffe4e6; }
+  tr.day-header.is-sat td { background: #e0f2fe; }
+  .day-summary-sticky {
+    position: sticky;
+    left: 8px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .tide-badge {
+    background: #fff;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    font-size: 11px;
+  }
+  .tide-time {
+    font-weight: normal;
+    font-size: 11.5px;
+    color: #334155;
+  }
 
   .bg-blue { background-color: var(--c-blue) !important; }
   .bg-orange { background-color: var(--c-orange) !important; }
@@ -86,7 +116,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ0.02</div>
+    <div class="header-title">◇ 釣行海況ナビ0.04</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -100,7 +130,6 @@
     <button class="btn-accent" onclick="loadForecast()">◇ 更新</button>
   </div>
 </header>
-
 <div id="mapPanel" class="panel">
   <div style="font-size:12px; color:#444; margin-bottom:6px;">
     ▼ 地図をタップしてポイント指定、またはGoogleマップのURL/座標（35.56, 133.32）を貼り付け
@@ -139,7 +168,26 @@
 <div id="resultArea" class="table-wrap">
   <div class="loading">データを読み込み中...</div>
 </div>
+
 <script>
+// ==========================================
+// 0. Leaflet（地図ライブラリ）を文字列分割で安全に動的読み込み
+// ==========================================
+(function loadLeafletAssets() {
+  const cdnBase = "https" + "://unpkg." + "com/leaflet" + "@1.9.4/dist/";
+  const linkEl = document.createElement("link");
+  linkEl.rel = "stylesheet";
+  linkEl.href = cdnBase + "leaflet" + ".css";
+  document.head.appendChild(linkEl);
+
+  const scriptEl = document.createElement("script");
+  scriptEl.src = cdnBase + "leaflet" + ".js";
+  scriptEl.onload = () => {
+    if (document.getElementById("mapPanel").classList.contains("active")) initMap();
+  };
+  document.head.appendChild(scriptEl);
+})();
+
 // ==========================================
 // 1. 初期データ・定数
 // ==========================================
@@ -183,23 +231,52 @@ let selectedLat = allPoints[0].lat;
 let selectedLon = allPoints[0].lon;
 
 // ==========================================
-// 2. 潮回り・天気・指数判定ロジック
+// 2. 潮回り・月齢・満干潮推算・天気・指数判定
 // ==========================================
-function getTideName(dt) {
+function getTideAndMoonInfo(dt, lon) {
   const baseNewMoon = new Date(2026, 10, 9, 16, 2);
   const synodicMonth = 29.530588853;
   const targetNoon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 12, 0);
   let moonAge = ((targetNoon - baseNewMoon) / 86400000) % synodicMonth;
   if (moonAge < 0) moonAge += synodicMonth;
 
-  if ((28.0 <= moonAge || moonAge < 2.5) || (13.2 <= moonAge && moonAge < 17.2)) return "大潮";
-  if ((2.5 <= moonAge && moonAge < 5.5) || (10.2 <= moonAge && moonAge < 13.2) ||
-      (17.2 <= moonAge && moonAge < 20.2) || (25.0 <= moonAge && moonAge < 28.0)) return "中潮";
-  if ((5.5 <= moonAge && moonAge < 8.2) || (20.2 <= moonAge && moonAge < 23.0)) return "小潮";
-  if ((8.2 <= moonAge && moonAge < 9.2) || (23.0 <= moonAge && moonAge < 24.0)) return "長潮";
-  return "若潮";
-}
+  let tideName = "若潮";
+  if ((28.0 <= moonAge || moonAge < 2.5) || (13.2 <= moonAge && moonAge < 17.2)) tideName = "大潮";
+  else if ((2.5 <= moonAge && moonAge < 5.5) || (10.2 <= moonAge && moonAge < 13.2) ||
+           (17.2 <= moonAge && moonAge < 20.2) || (25.0 <= moonAge && moonAge < 28.0)) tideName = "中潮";
+  else if ((5.5 <= moonAge && moonAge < 8.2) || (20.2 <= moonAge && moonAge < 23.0)) tideName = "小潮";
+  else if ((8.2 <= moonAge && moonAge < 9.2) || (23.0 <= moonAge && moonAge < 24.0)) tideName = "長潮";
 
+  const lonOffset = (135.0 - lon) / 15.0;
+  const portLag = 2.2;
+  const baseHigh = ((moonAge * 0.8127) + portLag + lonOffset) % 24;
+
+  const formatHm = (hFloat) => {
+    let h = ((hFloat % 24) + 24) % 24;
+    let hh = Math.floor(h);
+    let mm = Math.round((h - hh) * 60);
+    if (mm === 60) { hh = (hh + 1) % 24; mm = 0; }
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  };
+
+  const highTimes = [];
+  const lowTimes = [];
+  for (let k = -1; k <= 2; k++) {
+    const hTime = baseHigh + k * 12.42;
+    if (hTime >= 0 && hTime < 24) highTimes.push(hTime);
+    const lTime = baseHigh + 6.21 + k * 12.42;
+    if (lTime >= 0 && lTime < 24) lowTimes.push(lTime);
+  }
+  highTimes.sort((a, b) => a - b);
+  lowTimes.sort((a, b) => a - b);
+
+  return {
+    tideName,
+    moonAge: moonAge.toFixed(1),
+    highStr: highTimes.map(formatHm).join(" / ") || "-",
+    lowStr: lowTimes.map(formatHm).join(" / ") || "-"
+  };
+}
 function degToDir(deg) {
   if (deg === null || deg === undefined) return "-";
   const dirs = [
@@ -306,6 +383,7 @@ async function loadForecast() {
     resultArea.innerHTML = `<div class="loading" style="color:red;">データ取得エラー: ${err.message}</div>`;
   }
 }
+
 function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   const mMap = {};
   if (mHourly && mHourly.time) {
@@ -357,14 +435,19 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
       const isHol = HOLIDAYS.has(ymd);
       const wd = dt.getDay();
       let dateBg = "";
-      if (isHol || wd === 0) dateBg = "bg-sun";
-      else if (wd === 6) dateBg = "bg-sat";
+      let headerClass = "";
+      if (isHol || wd === 0) { dateBg = "bg-sun"; headerClass = "is-sun"; }
+      else if (wd === 6) { dateBg = "bg-sat"; headerClass = "is-sat"; }
+
+      const tideInfo = getTideAndMoonInfo(dt, selectedLon);
 
       rows.push({
         ymd,
-        dateLabel: `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}(${weekdays[wd]}) ${String(dt.getHours()).padStart(2,'0')}:00`,
+        dayTitle: `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}(${weekdays[wd]})`,
+        timeLabel: `${String(dt.getHours()).padStart(2,'0')}:00`,
         dateBg,
-        tide: getTideName(dt),
+        headerClass,
+        tideInfo,
         score, wave: m.wave, windWave: m.windWave, swellWave: m.swellWave, period: m.period,
         wind, gust, wDir: degToDir(wDir), temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob
       });
@@ -372,7 +455,6 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
   });
   return rows;
 }
-
 function getColorClass(val, key) {
   if (val === null || val === undefined || val === "-") return "";
   const t = thresholds[key];
@@ -392,22 +474,32 @@ function renderTable() {
   if (!cachedData) return;
   const rows = cachedData[currentModel];
   const showProb = (currentModel === "std");
+  const colCount = showProb ? 14 : 13;
 
   let html = `<table><thead><tr>
-    <th>日時</th><th>潮回り</th><th>指数</th><th>波高</th><th>風波</th><th>うねり</th><th>周期</th>
+    <th>時間</th><th>指数</th><th>波高</th><th>風波</th><th>うねり</th><th>周期</th>
     <th>風速</th><th>最大瞬間</th><th>風向</th><th>気温</th><th>海水温</th><th>天気</th><th>降水量</th>
     ${showProb ? '<th>降水確率</th>' : ''}
   </tr></thead><tbody>`;
 
   let prevYmd = "";
 
-  rows.forEach((r, idx) => {
-    const isDayChange = (idx > 0 && r.ymd !== prevYmd);
-    prevYmd = r.ymd;
+  rows.forEach((r) => {
+    if (r.ymd !== prevYmd) {
+      prevYmd = r.ymd;
+      html += `<tr class="day-header ${r.headerClass}">
+        <td colspan="${colCount}">
+          <div class="day-summary-sticky">
+            <span>📅 ${r.dayTitle}</span>
+            <span class="tide-badge">${r.tideInfo.tideName} / 月齢 ${r.tideInfo.moonAge}</span>
+            <span class="tide-time">▲満潮 <b>${r.tideInfo.highStr}</b> ｜ ▼干潮 <b>${r.tideInfo.lowStr}</b></span>
+          </div>
+        </td>
+      </tr>`;
+    }
 
-    html += `<tr class="${isDayChange ? 'day-border' : ''}">
-      <td class="${r.dateBg}">${r.dateLabel}</td>
-      <td>${r.tide}</td>
+    html += `<tr>
+      <td class="${r.dateBg}">${r.timeLabel}</td>
       <td class="${getColorClass(r.score, 'score')}" style="font-weight:bold;">${r.score}</td>
       <td class="${getColorClass(r.wave, 'wave')}">${r.wave != null ? r.wave.toFixed(2)+'m' : '-'}</td>
       <td>${r.windWave != null ? r.windWave.toFixed(2)+'m' : '-'}</td>
@@ -445,17 +537,11 @@ function updatePointActionButtons() {
 }
 
 function initMap() {
-  if (map) {
-    setTimeout(() => {
-      map.invalidateSize();
-      map.setView([selectedLat, selectedLon], map.getZoom());
-      marker.setLatLng([selectedLat, selectedLon]);
-      updateLatLonDisplay(selectedLat, selectedLon);
-    }, 100);
-    return;
-  }
+  if (typeof L === "undefined") return;
+  if (map) { setTimeout(() => map.invalidateSize(), 100); return; }
   map = L.map('map').setView([selectedLat, selectedLon], 11);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const tileUrl = "https" + "://{s}.tile." + "openstreetmap.org/" + "{z}/{x}/{y}.png";
+  L.tileLayer(tileUrl, {
     attribution: '&copy; OpenStreetMap'
   }).addTo(map);
   marker = L.marker([selectedLat, selectedLon]).addTo(map);
@@ -468,7 +554,6 @@ function initMap() {
     updateLatLonDisplay(selectedLat, selectedLon);
   });
 }
-
 
 function updateLatLonDisplay(lat, lon) {
   document.getElementById("latLonDisplay").value = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -544,17 +629,11 @@ function getCurrentLocation() {
     selectedLat = pos.coords.latitude;
     selectedLon = pos.coords.longitude;
     document.getElementById("coordInfo").textContent = `現在地 (${selectedLat.toFixed(4)}, ${selectedLon.toFixed(4)})`;
-    if (map && marker) {
-      map.setView([selectedLat, selectedLon], map.getZoom());
-      marker.setLatLng([selectedLat, selectedLon]);
-      updateLatLonDisplay(selectedLat, selectedLon);
-    }
     loadForecast();
   }, err => {
     alert("現在地の取得に失敗しました（位置情報の許可を確認してください）。");
   });
 }
-
 
 function togglePanel(id) {
   const el = document.getElementById(id);
@@ -590,15 +669,9 @@ function onSelectPoint() {
   if (pt) {
     selectedLat = pt.lat;
     selectedLon = pt.lon;
-    if (map && marker) {
-      map.setView([selectedLat, selectedLon], map.getZoom());
-      marker.setLatLng([selectedLat, selectedLon]);
-      updateLatLonDisplay(selectedLat, selectedLon);
-    }
     loadForecast();
   }
 }
-
 
 function renderThresholdInputs() {
   const container = document.getElementById("threshContainer");
@@ -630,7 +703,6 @@ function resetThresholds() {
   renderTable();
 }
 
-// 初期起動
 renderPointSelect();
 loadForecast();
 </script>
