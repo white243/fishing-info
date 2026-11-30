@@ -227,8 +227,8 @@ let thresholds = JSON.parse(localStorage.getItem("bw_thresholds")) || JSON.parse
 let currentModel = "std";
 let cachedData = null;
 let map = null, marker = null;
-let selectedLat = allPoints.lat;
-let selectedLon = allPoints.lon;
+let selectedLat = allPoints[0].lat;
+let selectedLon = allPoints[0].lon;
 
 // ==========================================
 // 2. 潮回り・月齢・満干潮推算・天気・指数判定
@@ -294,9 +294,9 @@ function codeToWeather(code) {
   if (code === 1 || code === 2) return "晴れ時々曇り";
   if (code === 3) return "曇り";
   if (code === 45 || code === 48) return "霧";
-  if (.includes(code)) return "雨";
-  if (.includes(code)) return "雪";
-  if (.includes(code)) return "雷雨";
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "雨";
+  if ([71, 73, 75, 85, 86].includes(code)) return "雪";
+  if ([95, 96, 99].includes(code)) return "雷雨";
   return `コード(${code})`;
 }
 
@@ -405,7 +405,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
     });
   }
 
-  const targetHours = new Set();
+  const targetHours = new Set([6, 8, 10, 12, 14, 16, 18]);
   const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -563,8 +563,8 @@ function parseGmapInput() {
   const raw = document.getElementById("gmapUrlInput").value.trim();
   const match = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
   if (match) {
-    selectedLat = parseFloat(match);
-    selectedLon = parseFloat(match);
+    selectedLat = parseFloat(match[1]);
+    selectedLon = parseFloat(match[2]);
     if (map && marker) {
       map.setView([selectedLat, selectedLon], 13);
       marker.setLatLng([selectedLat, selectedLon]);
