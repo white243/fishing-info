@@ -297,20 +297,23 @@ async function loadForecast() {
     wStd: apiBase + qCommon + "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,precipitation_probability,weather_code&wind_speed_unit=ms&forecast_days=10",
     mStd: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction,sea_surface_temperature&forecast_days=10",
     wEcmwf: apiBase + qCommon + "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code&wind_speed_unit=ms&forecast_days=15&models=ecmwf_ifs",
-    mEcmwf: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction&forecast_days=15&models=ecmwf_wam"
+    mEcmwf: marineBase + qCommon + "&hourly=wave_height,wave_period,wind_wave_height,swell_wave_height,wave_direction&forecast_days=15&models=ecmwf_wam",
+    // ↓ 追加：ECMWF波浪を壊さないよう、海水温（15日分）を独立して取得
+    mSst: marineBase + qCommon + "&hourly=sea_surface_temperature&forecast_days=15"
   };
 
   try {
-    const [wStd, mStd, wEcmwf, mEcmwf] = await Promise.all([
+    const [wStd, mStd, wEcmwf, mEcmwf, mSst] = await Promise.all([
       fetch(urls.wStd).then(r => r.json()),
       fetch(urls.mStd).then(r => r.json()),
       fetch(urls.wEcmwf).then(r => r.json()),
-      fetch(urls.mEcmwf).then(r => r.json())
+      fetch(urls.mEcmwf).then(r => r.json()),
+      fetch(urls.mSst).then(r => r.json())
     ]);
 
     cachedData = {
       std: buildRows(wStd.hourly, mStd.hourly, 9, true),
-      ecmwf: buildRows(wEcmwf.hourly, mEcmwf.hourly, 15, false)
+      ecmwf: buildRows(wEcmwf.hourly, mEcmwf.hourly, 15, false, mSst.hourly)
     };
 
     const now = new Date();
