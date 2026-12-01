@@ -522,7 +522,15 @@ function updatePointActionButtons() {
 }
 
 function initMap() {
-  if (map) { setTimeout(() => map.invalidateSize(), 100); return; }
+  if (map) {
+    setTimeout(() => {
+      map.invalidateSize();
+      map.setView([selectedLat, selectedLon], 11);
+      marker.setLatLng([selectedLat, selectedLon]);
+      updateLatLonDisplay(selectedLat, selectedLon);
+    }, 100);
+    return;
+  }
   map = L.map('map').setView([selectedLat, selectedLon], 11);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap'
