@@ -475,9 +475,9 @@ function renderTable() {
       html += `<tr class="day-header ${r.headerClass}">
         <td colspan="${colCount}">
           <div class="day-summary-sticky">
-            <span>📅 ${r.dayTitle}</span>
+            <span> ${r.dayTitle}</span>
             <span class="tide-badge">${r.tideInfo.tideName} / 月齢 ${r.tideInfo.moonAge}</span>
-            <span class="tide-time">▲満潮 <b>${r.tideInfo.highStr}</b> ｜ ▼干潮 <b>${r.tideInfo.lowStr}</b></span>
+            <span class="tide-time">▲ <b>${r.tideInfo.highStr}</b> ｜ ▼ <b>${r.tideInfo.lowStr}</b></span>
           </div>
         </td>
       </tr>`;
