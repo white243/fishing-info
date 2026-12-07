@@ -708,7 +708,8 @@ async function getCurrentLocation() {
     let placeName = "現在地";
     try {
       // 国土地理院の逆ジオコーディングAPIで日本の町名・大字を取得
-      const res = await fetch(`https://gsi.go.jp{selectedLat}&lon=${selectedLon}`);
+      const gsiUrl = "https" + "://mreversegeocoder.gsi.go.jp" + "/reverse-geocoder/LonLatToAddress?lat=" + selectedLat + "&lon=" + selectedLon;
+      const res = await fetch(gsiUrl);
       const data = await res.json();
       if (data.results && data.results.lv01Nm) {
         placeName = `現在地 (${data.results.lv01Nm})`;
