@@ -89,6 +89,17 @@
     gap: 8px;
     align-items: center;
   }
+  .wind-dir-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .wind-arrow {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
   .tide-badge {
     background: #fff;
     padding: 1px 6px;
@@ -129,7 +140,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビtest</div>
+    <div class="header-title">◇ 釣行海況ナビ0.05</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -307,12 +318,21 @@ function getMoonSvg(moonAge) {
 function degToDir(deg) {
   if (deg === null || deg === undefined) return "-";
   const dirs = [
-    "北", "北北東", "北東", "東北東",
-    "東", "東南東", "南東", "南南東",
-    "南", "南南西", "南西", "西南西",
-    "西", "西北西", "北西", "北北西"
+    "N", "NNE", "NE", "ENE",
+    "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW",
+    "W", "WNW", "NW", "NNW"
   ];
-  return dirs[Math.floor((deg + 11.25) / 22.5) % 16];
+  const label = dirs[Math.floor((deg + 11.25) / 22.5) % 16];
+  // 風向は「吹いてくる方向」なので、+180度回転させて「吹いていく方向」を矢印で示す
+  const flowDeg = (deg + 180) % 360;
+
+  return `<span class="wind-dir-cell" title="${label} (${Math.round(deg)}°)">
+    <svg class="wind-arrow" viewBox="0 0 16 16" style="transform: rotate(${flowDeg}deg);">
+      <path d="M8 2 L13 13 L8 10.5 L3 13 Z" fill="#1e293b"/>
+    </svg>
+    <span style="font-size:11px; color:#475569;">${label}</span>
+  </span>`;
 }
 
 function codeToWeather(code) {
