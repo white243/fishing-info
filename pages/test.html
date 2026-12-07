@@ -279,7 +279,6 @@ function getMoonSvg(moonAge) {
   const phase = (moonAge % synodicMonth) / synodicMonth; // 0.0(新月) 〜 0.5(満月) 〜 1.0(新月)
   const r = 6;
   const cx = 7, cy = 7;
-  // 輝面の幅をコサインで計算
   const rx = Math.abs(r * Math.cos(2 * Math.PI * phase));
   let path = "";
 
@@ -290,12 +289,12 @@ function getMoonSvg(moonAge) {
     // 満月（全体を明るい円で塗る）
     path = `M ${cx},${cy - r} A ${r},${r} 0 1,1 ${cx},${cy + r} A ${r},${r} 0 1,1 ${cx},${cy - r} Z`;
   } else if (phase < 0.5) {
-    // 新月→満月（右側が光る）
+    // 新月→満月（右側が光る）：0.25未満は三日月(sweep=0)、0.25超は満月に近い月(sweep=1)
     const sweep = phase < 0.25 ? 0 : 1;
     path = `M ${cx},${cy - r} A ${r},${r} 0 0,1 ${cx},${cy + r} A ${rx},${r} 0 0,${sweep} ${cx},${cy - r} Z`;
   } else {
-    // 満月→新月（左側が光る）
-    const sweep = phase < 0.75 ? 1 : 0;
+    // 満月→新月（左側が光る）：ここが逆でした（0.75未満はsweep=0、0.75超は逆三日月でsweep=1）
+    const sweep = phase < 0.75 ? 0 : 1;
     path = `M ${cx},${cy - r} A ${r},${r} 0 0,0 ${cx},${cy + r} A ${rx},${r} 0 0,${sweep} ${cx},${cy - r} Z`;
   }
 
