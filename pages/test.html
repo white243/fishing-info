@@ -337,7 +337,7 @@ function degToDir(deg, wind = null) {
     }
   }
 
-  return `<span class="wind-dir-cell" title="${label}の風 (${Math.round(deg)}°)">
+  return `<span class="wind-dir-cell" title="${label} (${Math.round(deg)}°)">
     <svg class="wind-arrow" viewBox="0 0 16 16" style="transform: rotate(${flowDeg}deg);">
       <path d="M8 1.5 L13.5 13.5 L8 10.8 L2.5 13.5 Z" fill="${arrowColor}"/>
     </svg>
