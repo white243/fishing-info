@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>釣行海況・出航判断ナビtest</title>
+<title>釣行海況・出航判断ナビ</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -93,12 +93,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
   }
   .wind-arrow {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: block;
   }
   .tide-badge {
     background: #fff;
@@ -140,7 +139,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ0.05</div>
+    <div class="header-title">◇ 釣行海況ナビtest5</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -315,22 +314,33 @@ function getMoonSvg(moonAge) {
   </svg>`;
 }
 
-function degToDir(deg) {
+function degToDir(deg, wind = null) {
   if (deg === null || deg === undefined) return "-";
   const dirs = [
     "北", "北北東", "北東", "東北東",
     "東", "東南東", "南東", "南南東",
     "南", "南南西", "南西", "西南西",
-    "西", "西北西", "北西", "北北西"  ];
+    "西", "西北西", "北西", "北北西"
+  ];
   const label = dirs[Math.floor((deg + 11.25) / 22.5) % 16];
-  // 風向は「吹いてくる方向」なので、+180度回転させて「吹いていく方向」を矢印で示す
   const flowDeg = (deg + 180) % 360;
 
-  return `<span class="wind-dir-cell" title="${label} (${Math.round(deg)}°)">
+  let arrowColor = "#1e293b";
+  if (wind !== null && wind !== undefined) {
+    const tWind = thresholds.wind;
+    if (wind <= tWind.blue) {
+      arrowColor = "#0284c7"; // 安全（青）
+    } else if (wind <= tWind.orange) {
+      arrowColor = "#ea580c"; // 注意（橙）
+    } else {
+      arrowColor = "#dc2626"; // 警戒（赤）
+    }
+  }
+
+  return `<span class="wind-dir-cell" title="${label}の風 (${Math.round(deg)}°)">
     <svg class="wind-arrow" viewBox="0 0 16 16" style="transform: rotate(${flowDeg}deg);">
-      <path d="M8 2 L13 13 L8 10.5 L3 13 Z" fill="#1e293b"/>
+      <path d="M8 1.5 L13.5 13.5 L8 10.8 L2.5 13.5 Z" fill="${arrowColor}"/>
     </svg>
-    <span style="font-size:11px; color:#475569;">${label}</span>
   </span>`;
 }
 
@@ -494,7 +504,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
         headerClass,
         tideInfo,
         score, wave: m.wave, windWave: m.windWave, swellWave: m.swellWave, period: m.period,
-        wind, gust, wDir: degToDir(wDir), temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob
+        wind, gust, wDir, temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob
       });
     }
   });
@@ -524,7 +534,7 @@ function renderTable() {
 
   let html = `<table><thead><tr>
     <th>時間</th><th>指数</th><th>波高</th><th>風波</th><th>うねり</th><th>周期</th>
-    <th>風速</th><th>最大瞬間</th><th>風向</th><th>気温</th><th>海水温</th><th>天気</th><th>降水量</th>
+    <th>風速</th><th>最大瞬間</th><th>風</th><th>気温</th><th>海水温</th><th>天気</th><th>降水量</th>
     ${showProb ? '<th>降水確率</th>' : ''}
   </tr></thead><tbody>`;
 
@@ -553,7 +563,7 @@ function renderTable() {
       <td>${r.period != null ? r.period.toFixed(1)+'s' : '-'}</td>
       <td class="${getColorClass(r.wind, 'wind')}">${r.wind != null ? r.wind.toFixed(1)+'m' : '-'}</td>
       <td class="${getColorClass(r.gust, 'gust')}">${r.gust != null ? r.gust.toFixed(1)+'m' : '-'}</td>
-      <td>${r.wDir}</td>
+      <td>${degToDir(r.wDir, r.wind)}</td>
       <td>${r.temp != null ? r.temp.toFixed(1)+'℃' : '-'}</td>
       <td>${r.sst != null ? r.sst.toFixed(1)+'℃' : '-'}</td>
       <td>${r.weather}</td>
