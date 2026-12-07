@@ -89,6 +89,16 @@
     gap: 8px;
     align-items: center;
   }
+  .wind-dir-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wind-arrow {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
   .tide-badge {
     background: #fff;
     padding: 1px 6px;
@@ -129,7 +139,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ0.05</div>
+    <div class="header-title">◇ 釣行海況ナビ1207</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -304,7 +314,7 @@ function getMoonSvg(moonAge) {
   </svg>`;
 }
 
-function degToDir(deg) {
+function degToDir(deg, wind = null) {
   if (deg === null || deg === undefined) return "-";
   const dirs = [
     "北", "北北東", "北東", "東北東",
@@ -312,7 +322,26 @@ function degToDir(deg) {
     "南", "南南西", "南西", "西南西",
     "西", "西北西", "北西", "北北西"
   ];
-  return dirs[Math.floor((deg + 11.25) / 22.5) % 16];
+  const label = dirs[Math.floor((deg + 11.25) / 22.5) % 16];
+  const flowDeg = (deg + 180) % 360;
+
+  let arrowColor = "#1e293b";
+  if (wind !== null && wind !== undefined) {
+    const tWind = thresholds.wind;
+    if (wind <= tWind.blue) {
+      arrowColor = "#0284c7"; // 安全（青）
+    } else if (wind <= tWind.orange) {
+      arrowColor = "#ea580c"; // 注意（橙）
+    } else {
+      arrowColor = "#dc2626"; // 警戒（赤）
+    }
+  }
+
+  return `<span class="wind-dir-cell" title="${label} (${Math.round(deg)}°)">
+    <svg class="wind-arrow" viewBox="0 0 16 16" style="transform: rotate(${flowDeg}deg);">
+      <path d="M8 1.5 L13.5 13.5 L8 10.8 L2.5 13.5 Z" fill="${arrowColor}"/>
+    </svg>
+  </span>`;
 }
 
 function codeToWeather(code) {
@@ -475,7 +504,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
         headerClass,
         tideInfo,
         score, wave: m.wave, windWave: m.windWave, swellWave: m.swellWave, period: m.period,
-        wind, gust, wDir: degToDir(wDir), temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob
+        wind, gust, wDir, temp, sst: m.sst ?? sstMap[tStr], weather: codeToWeather(wCode), precip, prob
       });
     }
   });
@@ -505,7 +534,7 @@ function renderTable() {
 
   let html = `<table><thead><tr>
     <th>時間</th><th>指数</th><th>波高</th><th>風波</th><th>うねり</th><th>周期</th>
-    <th>風速</th><th>最大瞬間</th><th>風向</th><th>気温</th><th>海水温</th><th>天気</th><th>降水量</th>
+    <th>風</th><th>風速</th><th>最大瞬間</th><th>気温</th><th>海水温</th><th>天気</th><th>降水量</th>
     ${showProb ? '<th>降水確率</th>' : ''}
   </tr></thead><tbody>`;
 
@@ -532,9 +561,9 @@ function renderTable() {
       <td>${r.windWave != null ? r.windWave.toFixed(2)+'m' : '-'}</td>
       <td>${r.swellWave != null ? r.swellWave.toFixed(2)+'m' : '-'}</td>
       <td>${r.period != null ? r.period.toFixed(1)+'s' : '-'}</td>
+      <td>${degToDir(r.wDir, r.wind)}</td>
       <td class="${getColorClass(r.wind, 'wind')}">${r.wind != null ? r.wind.toFixed(1)+'m' : '-'}</td>
       <td class="${getColorClass(r.gust, 'gust')}">${r.gust != null ? r.gust.toFixed(1)+'m' : '-'}</td>
-      <td>${r.wDir}</td>
       <td>${r.temp != null ? r.temp.toFixed(1)+'℃' : '-'}</td>
       <td>${r.sst != null ? r.sst.toFixed(1)+'℃' : '-'}</td>
       <td>${r.weather}</td>
