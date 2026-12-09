@@ -155,7 +155,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209</div>
+    <div class="header-title">◇ 釣行海況ナビ1209a</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -634,6 +634,15 @@ function updatePointActionButtons() {
   document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
 }
 
+// ★新規追加：地図が開いている時に中心・ピン・座標表示を更新する関数
+function syncMapView() {
+  if (map && marker) {
+    map.setView([selectedLat, selectedLon], map.getZoom() || 11);
+    marker.setLatLng([selectedLat, selectedLon]);
+  }
+  updateLatLonDisplay(selectedLat, selectedLon);
+}
+
 function initMap() {
   // 現在地取得直後なら、地点名の入力欄にも地名を自動セットする
   const customLabel = document.getElementById("coordInfo").dataset.customLabel;
@@ -644,9 +653,7 @@ function initMap() {
   if (map) {
     setTimeout(() => {
       map.invalidateSize();
-      map.setView([selectedLat, selectedLon], 11);
-      marker.setLatLng([selectedLat, selectedLon]);
-      updateLatLonDisplay(selectedLat, selectedLon);
+      syncMapView(); // ← 共通関数に置き換え
     }, 100);
     return;
   }
@@ -774,6 +781,14 @@ async function getCurrentLocation() {
 
     // ステータスバーに地名を保持させて予報を読み込む
     coordEl.dataset.customLabel = placeName;
+
+    // ★追加：地図が開いていればピンと座標・地名入力欄も更新
+    syncMapView();
+    const nameInput = document.getElementById("pointNameInput");
+    if (document.getElementById("mapPanel").classList.contains("active") && !nameInput.value) {
+      nameInput.value = placeName.replace(/^現在地\s*\(|\)$/g, "");
+    }
+
     loadForecast();
   }, err => {
     coordEl.textContent = "地点: 取得失敗";
@@ -827,6 +842,7 @@ function onSelectPoint() {
   if (pt) {
     selectedLat = pt.lat;
     selectedLon = pt.lon;
+    syncMapView(); // ★追加：地図が開いていればピンと座標表示も更新
     loadForecast();
   }
 }
