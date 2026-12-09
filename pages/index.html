@@ -57,10 +57,22 @@
   }
   .tab.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
 
-  .status-bar { padding: 6px 12px; font-size: 12px; color: #555; display: flex; justify-content: space-between; }
+  .status-bar {
+    padding: 6px 12px; font-size: 12px; color: #555;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .hourly-sw {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #e2e8f0; color: #1e293b; padding: 3px 8px;
+    border-radius: 12px; font-weight: bold; cursor: pointer; user-select: none;
+    border: 1px solid #cbd5e1;
+  }
+  .hourly-sw input { margin: 0; cursor: pointer; accent-color: var(--primary); }
+  .hourly-sw.active { background: #dbeafe; border-color: #93c5fd; color: #0d47a1; }
+
   .table-wrap {
     overflow: auto;
-    max-height: calc(100vh - 145px);
+    max-height: calc(100vh - 150px);
     background: #fff;
   }
   table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
@@ -68,6 +80,10 @@
   th { background: #f0f4f8; position: sticky; top: 0; z-index: 10; font-weight: bold; }
   th:first-child, td:first-child { position: sticky; left: 0; z-index: 5; background: #fff; font-weight: bold; }
   th:first-child { z-index: 15; background: #f0f4f8; }
+
+  td.is-night { color: #475569; background-color: #f1f5f9; }
+  td.is-night.bg-sun { background-color: #f8d0d0 !important; }
+  td.is-night.bg-sat { background-color: #cfe2fa !important; }
 
   /* 案1：日別サマリー行（見出しバー） */
   tr.day-header td {
@@ -186,7 +202,13 @@
 
 <div class="status-bar">
   <span id="coordInfo">地点: 未選択</span>
-  <span id="updateTime"></span>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <label id="hourlySwWrap" class="hourly-sw">
+      <input type="checkbox" id="hourly3dCheck" onchange="toggle3dHourly()">
+      <span>3日目まで1h</span>
+    </label>
+    <span id="updateTime"></span>
+  </div>
 </div>
 
 <div id="resultArea" class="table-wrap">
@@ -230,10 +252,14 @@ let allPoints = [...customPoints, ...DEFAULT_POINTS];
 
 let thresholds = JSON.parse(localStorage.getItem("bw_thresholds")) || JSON.parse(JSON.stringify(DEFAULT_THRESHOLDS));
 let currentModel = "std";
+let is3dHourly = localStorage.getItem("bw_3d_hourly") === "true";
 let cachedData = null;
 let map = null, marker = null;
 let selectedLat = allPoints[0].lat;
 let selectedLon = allPoints[0].lon;
+
+document.getElementById("hourly3dCheck").checked = is3dHourly;
+document.getElementById("hourlySwWrap").classList.toggle("active", is3dHourly);
 
 // ==========================================
 // 2. 潮回り・月齢・満干潮推算・天気・指数判定
@@ -431,8 +457,8 @@ async function loadForecast() {
     }
 
     cachedData = {
-      std: buildRows(wStd.hourly, mStd.hourly, 9, true),
-      ecmwf: buildRows(wEcmwf.hourly, mEcmwf.hourly, 15, false, mSst.hourly)
+      rawStd: { w: wStd.hourly, m: mStd.hourly },
+      rawEcmwf: { w: wEcmwf.hourly, m: mEcmwf.hourly, sst: mSst.hourly }
     };
 
     const now = new Date();
@@ -442,7 +468,7 @@ async function loadForecast() {
     resultArea.innerHTML = `<div class="loading" style="color:red;">データ取得エラー: ${err.message}</div>`;
   }
 }
-function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
+function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null, allow3dHourly = false) {
   const mMap = {};
   if (mHourly && mHourly.time) {
     mHourly.time.forEach((t, i) => {
@@ -463,7 +489,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
     });
   }
 
-  const targetHours = new Set([6, 8, 10, 12, 14, 16, 18]);
+  const defaultHours = new Set([6, 8, 10, 12, 14, 16, 18]);
   const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -477,7 +503,14 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
     const [hh, mm] = timePart.split(":").map(Number);
     const dt = new Date(y, m_num - 1, d, hh, mm);
 
-    if (dt >= todayStart && dt < limitDate && targetHours.has(dt.getHours())) {
+    if (dt >= todayStart && dt < limitDate) {
+      const dayStart = new Date(y, m_num - 1, d);
+      const dayIndex = Math.round((dayStart - todayStart) / 86400000);
+      const hour = dt.getHours();
+
+      const isTarget = (allow3dHourly && dayIndex < 3) ? true : defaultHours.has(hour);
+      if (!isTarget) return;
+
       const m = mMap[tStr] || {};
       const wind = wHourly.wind_speed_10m?.[i];
       const gust = wHourly.wind_gusts_10m?.[i];
@@ -497,13 +530,15 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null) {
       if (isHol || wd === 0) { dateBg = "bg-sun"; headerClass = "is-sun"; }
       else if (wd === 6) { dateBg = "bg-sat"; headerClass = "is-sat"; }
 
+      const isNight = (hour <= 5 || hour >= 19);
       const tideInfo = getTideAndMoonInfo(dt, selectedLon);
 
       rows.push({
         ymd,
         dayTitle: `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}(${weekdays[wd]})`,
-        timeLabel: `${String(dt.getHours()).padStart(2,'0')}:00`,
+        timeLabel: `${String(hour).padStart(2,'0')}:00`,
         dateBg,
+        isNight,
         headerClass,
         tideInfo,
         score, wave: m.wave, windWave: m.windWave, swellWave: m.swellWave, period: m.period,
@@ -531,7 +566,9 @@ function getColorClass(val, key) {
 
 function renderTable() {
   if (!cachedData) return;
-  const rows = cachedData[currentModel];
+  const rows = (currentModel === "std")
+    ? buildRows(cachedData.rawStd.w, cachedData.rawStd.m, 9, true, null, is3dHourly)
+    : buildRows(cachedData.rawEcmwf.w, cachedData.rawEcmwf.m, 15, false, cachedData.rawEcmwf.sst, false);
   const showProb = (currentModel === "std");
   const colCount = showProb ? 14 : 13;
 
@@ -557,8 +594,10 @@ function renderTable() {
       </tr>`;
     }
 
+    const timeCellClass = [r.dateBg, r.isNight ? "is-night" : ""].filter(Boolean).join(" ");
+
     html += `<tr>
-      <td class="${r.dateBg}">${r.timeLabel}</td>
+      <td class="${timeCellClass}">${r.timeLabel}</td>
       <td class="${getColorClass(r.score, 'score')}" style="font-weight:bold;">${r.score}</td>
       <td class="${getColorClass(r.wave, 'wave')}">${r.wave != null ? r.wave.toFixed(2)+'m' : '-'}</td>
       <td>${r.windWave != null ? r.windWave.toFixed(2)+'m' : '-'}</td>
@@ -753,10 +792,18 @@ function togglePanel(id) {
   }
 }
 
+function toggle3dHourly() {
+  is3dHourly = document.getElementById("hourly3dCheck").checked;
+  localStorage.setItem("bw_3d_hourly", is3dHourly);
+  document.getElementById("hourlySwWrap").classList.toggle("active", is3dHourly);
+  renderTable();
+}
+
 function switchModel(model) {
   currentModel = model;
   document.getElementById("tabStd").classList.toggle("active", model === "std");
   document.getElementById("tabEcmwf").classList.toggle("active", model === "ecmwf");
+  document.getElementById("hourlySwWrap").style.display = (model === "std") ? "inline-flex" : "none";
   renderTable();
 }
 
