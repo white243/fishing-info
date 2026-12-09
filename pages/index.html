@@ -156,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209d</div>
+    <div class="header-title">◇ 釣行海況ナビ1209e</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -635,8 +635,11 @@ function updatePointActionButtons() {
   document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
 }
 
-// ★改善：緯度・経度から「△△市〇〇町」を取得する共通関数（国土地理院＋予備API）
+// ★改善：緯度・経度から「△△市〇〇町」を確実に取得する共通関数
 async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
+  let townName = "";
+  let cityName = "";
+
   // 1. 国土地理院API（市区町村コード ＋ 町名・大字）で検索
   try {
     const gsiUrl = "https" + "://mreversegeocoder.gsi.go.jp" + "/reverse-geocoder/LonLatToAddress?lat=" + lat + "&lon=" + lon;
@@ -644,39 +647,49 @@ async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
     const data = await res.json();
     if (data.results) {
       const muniCd = data.results.muniCd;
-      const townName = data.results.lv01Nm || "";
-      let cityName = "";
+      townName = data.results.lv01Nm || "";
 
-      // muni.js から市区町村名を取得（5桁ゼロ埋め＋末尾要素の取得で確実に「△△市」を取り出す）
       if (muniCd && typeof GSI !== "undefined" && GSI.MUNI_ARRAY) {
         const codeStr = String(muniCd).padStart(5, "0");
         const rawMuni = GSI.MUNI_ARRAY[codeStr] || GSI.MUNI_ARRAY[String(Number(muniCd))];
         if (rawMuni) {
           const parts = rawMuni.split(",");
-          cityName = parts[parts.length - 1] || "";
+          // parts[3]が市区町村名（漢字）。もしカタカナや空なら「市・区・町・村」を含む要素を探す
+          cityName = (parts[3] && !/^[ァ-ヶー]+$/.test(parts[3]))
+            ? parts[3]
+            : (parts.find((p, i) => i >= 2 && /[市区町村]$/.test(p) && !/^[ァ-ヶー]+$/.test(p)) || "");
         }
       }
-
-      const full = `${cityName}${townName}`;
-      if (full) return full;
     }
   } catch (e) {}
 
-  // 2. 沿岸や海上で国土地理院にヒットしない場合、Nominatimで最寄りの「市＋町」を取得
+  // 国土地理院で「市名」と「町名」の両方が揃ったら即返す
+  if (cityName && townName) {
+    return `${cityName}${townName}`;
+  }
+
+  // 2. 市名が取れなかった場合や海上・沿岸の場合は、Nominatimで補完する
   try {
     const nomUrl = "https" + "://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lon + "&accept-language=ja";
     const res = await fetch(nomUrl);
     const data = await res.json();
     if (data.address) {
       const a = data.address;
-      const city = a.city || a.town || a.village || a.county || "";
-      const sub = a.suburb || a.neighbourhood || "";
-      // 市名と町名が重複しないよう結合
-      const nearName = (city && sub && city !== sub) ? `${city}${sub}` : (city || sub);
+      const nomCity = a.city || a.town || a.village || a.county || "";
+      const nomSub = a.suburb || a.neighbourhood || "";
+
+      // 国土地理院の町名（townName）が取れていれば、Nominatimの市名と合体させる
+      if (townName) {
+        return nomCity && !townName.startsWith(nomCity) ? `${nomCity}${townName}` : townName;
+      }
+
+      // 完全に海上・沿岸（townNameなし）の場合
+      const nearName = (nomCity && nomSub && nomCity !== nomSub) ? `${nomCity}${nomSub}` : (nomCity || nomSub);
       if (nearName) return `${nearName}付近`;
     }
   } catch (e) {}
 
+  if (townName) return `${cityName}${townName}`;
   return fallback;
 }
 
