@@ -6,6 +6,7 @@
 <title>釣行海況・出航判断ナビ</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://maps.gsi.go.jp/js/muni.js"></script>
 <style>
   :root {
     --bg-main: #f4f7f9;
@@ -155,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209b</div>
+    <div class="header-title">◇ 釣行海況ナビ1209c</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -634,18 +635,44 @@ function updatePointActionButtons() {
   document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
 }
 
-// ★追加：緯度・経度から日本の地名（町名・大字）を取得する共通関数
+// ★改善：緯度・経度から「△△市〇〇町」を取得する共通関数（国土地理院＋予備API）
 async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
+  // 1. 国土地理院API（市区町村コード ＋ 町名・大字）で検索
   try {
     const gsiUrl = "https" + "://mreversegeocoder.gsi.go.jp" + "/reverse-geocoder/LonLatToAddress?lat=" + lat + "&lon=" + lon;
     const res = await fetch(gsiUrl);
     const data = await res.json();
-    if (data.results && data.results.lv01Nm) {
-      return data.results.lv01Nm;
+    if (data.results) {
+      const muniCd = data.results.muniCd;
+      const townName = data.results.lv01Nm || "";
+      let cityName = "";
+
+      // muni.js から市区町村名を取得（例："33,岡山県,202,倉敷市" → "倉敷市"）
+      if (muniCd && typeof GSI !== "undefined" && GSI.MUNI_ARRAY && GSI.MUNI_ARRAY[muniCd]) {
+        const parts = GSI.MUNI_ARRAY[muniCd].split(",");
+        cityName = parts[3] || "";
+      }
+
+      const full = `${cityName}${townName}`;
+      if (full) return full;
     }
-  } catch (e) {
-    // 通信エラー時などはfallbackを返す
-  }
+  } catch (e) {}
+
+  // 2. 沿岸や海上で国土地理院にヒットしない場合、Nominatimで最寄りの「市＋町」を取得
+  try {
+    const nomUrl = "https" + "://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lon + "&accept-language=ja";
+    const res = await fetch(nomUrl);
+    const data = await res.json();
+    if (data.address) {
+      const a = data.address;
+      const city = a.city || a.town || a.village || a.county || "";
+      const sub = a.suburb || a.neighbourhood || "";
+      // 市名と町名が重複しないよう結合
+      const nearName = (city && sub && city !== sub) ? `${city}${sub}` : (city || sub);
+      if (nearName) return `${nearName}付近`;
+    }
+  } catch (e) {}
+
   return fallback;
 }
 
@@ -813,11 +840,12 @@ async function getCurrentLocation() {
     // ステータスバーに地名を保持させて予報を読み込む
     coordEl.dataset.customLabel = placeName;
 
-    // ★追加：地図が開いていればピンと座標・地名入力欄も更新
+    // ★修正：地図が開いていればピンと座標・地名入力欄を更新（手入力中でなければ上書き）
     syncMapView();
     const nameInput = document.getElementById("pointNameInput");
-    if (document.getElementById("mapPanel").classList.contains("active") && !nameInput.value) {
+    if (document.getElementById("mapPanel").classList.contains("active") && nameInput.dataset.autoFilled !== "false") {
       nameInput.value = placeName.replace(/^現在地\s*\(|\)$/g, "");
+      nameInput.dataset.autoFilled = "true";
     }
 
     loadForecast();
