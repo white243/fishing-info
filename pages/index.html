@@ -156,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209g</div>
+    <div class="header-title">◇ 釣行海況ナビ1209aa</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -722,10 +722,22 @@ function syncMapView() {
 }
 
 function initMap() {
-  const customLabel = document.getElementById("coordInfo").dataset.customLabel;
   const nameInput = document.getElementById("pointNameInput");
-  if (customLabel && !nameInput.value) {
-    nameInput.value = customLabel.replace(/^現在地\s*\(|\)$/g, "");
+  const customLabel = document.getElementById("coordInfo").dataset.customLabel;
+  const selVal = document.getElementById("pointSelect").value;
+
+  // 現在選択中の名称（一時ラベル、またはプルダウンで選択中の登録名）を取得
+  let currentName = "";
+  if (customLabel) {
+    currentName = customLabel.replace(/^現在地\s*\(|\)$/g, "");
+  } else if (selVal !== "gps") {
+    const pt = allPoints[parseInt(selVal, 10)];
+    if (pt) currentName = pt.name;
+  }
+
+  // 地図を開いた時は、現在の選択地点名をセットし、地図タップ時に上書きできるようにする
+  if (currentName) {
+    nameInput.value = currentName;
     nameInput.dataset.autoFilled = "true";
   }
 
