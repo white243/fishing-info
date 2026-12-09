@@ -156,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209f</div>
+    <div class="header-title">◇ 釣行海況ナビ1209g</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -183,7 +183,8 @@
   <div class="input-row">
     <input type="text" id="pointNameInput" placeholder="地点名（例：美保関沖）">
     <input type="text" id="latLonDisplay" readonly style="background:#eee; flex:1.2;">
-    <button class="btn-exec" onclick="saveAndFetchPoint()">保存して予報表示</button>
+    <button class="btn-accent" onclick="previewPointForecast()">予報</button>
+    <button class="btn-exec" onclick="savePoint()">保存</button>
   </div>
 </div>
 
@@ -780,7 +781,32 @@ function parseGmapInput() {
   }
 }
 
-function saveAndFetchPoint() {
+// 1. 保存せずに、地図で指定した場所の予報だけを一時表示する関数
+function previewPointForecast() {
+  const nameInput = document.getElementById("pointNameInput");
+  const placeLabel = nameInput.value.trim() || "地図指定地点";
+  const coordEl = document.getElementById("coordInfo");
+
+  // プルダウンの先頭に一時的な「地図指定」項目を追加・選択して表示
+  const sel = document.getElementById("pointSelect");
+  let mapOpt = document.getElementById("gpsTempOption");
+  if (!mapOpt) {
+    mapOpt = document.createElement("option");
+    mapOpt.id = "gpsTempOption";
+    mapOpt.value = "gps";
+    sel.insertBefore(mapOpt, sel.firstChild);
+  }
+  mapOpt.textContent = `📌 ${placeLabel}`;
+  sel.value = "gps";
+  updatePointActionButtons();
+
+  coordEl.dataset.customLabel = placeLabel;
+  togglePanel("mapPanel");
+  loadForecast();
+}
+
+// 2. マイ地点として保存し、予報を表示する関数
+function savePoint() {
   const nameInput = document.getElementById("pointNameInput");
   const name = nameInput.value.trim() || `マイ地点 (${selectedLat.toFixed(3)}, ${selectedLon.toFixed(3)})`;
   
@@ -788,10 +814,11 @@ function saveAndFetchPoint() {
   syncAllPoints();
   renderPointSelect();
   
+  delete document.getElementById("coordInfo").dataset.customLabel;
   document.getElementById("pointSelect").selectedIndex = 0;
   updatePointActionButtons();
   nameInput.value = "";
-  delete nameInput.dataset.autoFilled; // ★保存完了時に自動入力フラグをリセット
+  delete nameInput.dataset.autoFilled;
   togglePanel("mapPanel");
   loadForecast();
 }
