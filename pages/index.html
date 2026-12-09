@@ -155,7 +155,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209a</div>
+    <div class="header-title">◇ 釣行海況ナビ1209b</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -634,7 +634,40 @@ function updatePointActionButtons() {
   document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
 }
 
-// ★新規追加：地図が開いている時に中心・ピン・座標表示を更新する関数
+// ★追加：緯度・経度から日本の地名（町名・大字）を取得する共通関数
+async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
+  try {
+    const gsiUrl = "https" + "://mreversegeocoder.gsi.go.jp" + "/reverse-geocoder/LonLatToAddress?lat=" + lat + "&lon=" + lon;
+    const res = await fetch(gsiUrl);
+    const data = await res.json();
+    if (data.results && data.results.lv01Nm) {
+      return data.results.lv01Nm;
+    }
+  } catch (e) {
+    // 通信エラー時などはfallbackを返す
+  }
+  return fallback;
+}
+
+// ★追加：地点名入力欄へ地名を自動反映する関数（手入力済みの場合は上書きしない）
+async function autoFillPointName(lat, lon) {
+  const nameInput = document.getElementById("pointNameInput");
+  if (!nameInput) return;
+
+  // 空欄、または前回自動入力された値のままなら更新する
+  if (!nameInput.value || nameInput.dataset.autoFilled === "true") {
+    nameInput.placeholder = "地名を取得中...";
+    const place = await fetchPlaceName(lat, lon, "");
+    nameInput.placeholder = "地点名（例：美保関沖）";
+    if (place) {
+      nameInput.value = place;
+      nameInput.dataset.autoFilled = "true";
+    } else if (nameInput.dataset.autoFilled === "true") {
+      nameInput.value = "";
+    }
+  }
+}
+
 function syncMapView() {
   if (map && marker) {
     map.setView([selectedLat, selectedLon], map.getZoom() || 11);
@@ -644,16 +677,17 @@ function syncMapView() {
 }
 
 function initMap() {
-  // 現在地取得直後なら、地点名の入力欄にも地名を自動セットする
   const customLabel = document.getElementById("coordInfo").dataset.customLabel;
-  if (customLabel && !document.getElementById("pointNameInput").value) {
-    document.getElementById("pointNameInput").value = customLabel.replace(/^現在地\s*\(|\)$/g, "");
+  const nameInput = document.getElementById("pointNameInput");
+  if (customLabel && !nameInput.value) {
+    nameInput.value = customLabel.replace(/^現在地\s*\(|\)$/g, "");
+    nameInput.dataset.autoFilled = "true";
   }
 
   if (map) {
     setTimeout(() => {
       map.invalidateSize();
-      syncMapView(); // ← 共通関数に置き換え
+      syncMapView();
     }, 100);
     return;
   }
@@ -665,11 +699,18 @@ function initMap() {
   marker = L.marker([selectedLat, selectedLon]).addTo(map);
   updateLatLonDisplay(selectedLat, selectedLon);
 
+  // ★手入力したら自動上書きフラグを解除する
+  nameInput.addEventListener("input", () => {
+    nameInput.dataset.autoFilled = "false";
+  });
+
+  // ★地図タップ時にピン移動＋地名自動取得
   map.on('click', function(e) {
     selectedLat = e.latlng.lat;
     selectedLon = e.latlng.lng;
     marker.setLatLng([selectedLat, selectedLon]);
     updateLatLonDisplay(selectedLat, selectedLon);
+    autoFillPointName(selectedLat, selectedLon);
   });
 }
 
@@ -688,6 +729,7 @@ function parseGmapInput() {
       marker.setLatLng([selectedLat, selectedLon]);
     }
     updateLatLonDisplay(selectedLat, selectedLon);
+    autoFillPointName(selectedLat, selectedLon); // ★座標抽出時も地名を自動取得
     alert(`座標を取得しました: ${selectedLat.toFixed(4)}, ${selectedLon.toFixed(4)}`);
   } else {
     alert("URLやテキストから緯度・経度（例: 35.56, 133.32）が見つかりませんでした。\n地図をタップして指定するか、座標を直接入力してください。");
@@ -705,6 +747,7 @@ function saveAndFetchPoint() {
   document.getElementById("pointSelect").selectedIndex = 0;
   updatePointActionButtons();
   nameInput.value = "";
+  delete nameInput.dataset.autoFilled; // ★保存完了時に自動入力フラグをリセット
   togglePanel("mapPanel");
   loadForecast();
 }
@@ -751,20 +794,8 @@ async function getCurrentLocation() {
     selectedLat = pos.coords.latitude;
     selectedLon = pos.coords.longitude;
 
-    let placeName = "現在地";
-    try {
-      // 国土地理院の逆ジオコーディングAPIで日本の町名・大字を取得
-      const gsiUrl = "https" + "://mreversegeocoder.gsi.go.jp" + "/reverse-geocoder/LonLatToAddress?lat=" + selectedLat + "&lon=" + selectedLon;
-      const res = await fetch(gsiUrl);
-      const data = await res.json();
-      if (data.results && data.results.lv01Nm) {
-        placeName = `現在地 (${data.results.lv01Nm})`;
-      } else {
-        placeName = "現在地 (海上・沿岸)";
-      }
-    } catch (e) {
-      // 通信エラー時は「現在地」のまま続行
-    }
+    const addr = await fetchPlaceName(selectedLat, selectedLon, "海上・沿岸");
+    const placeName = `現在地 (${addr})`;
 
     // プルダウンの先頭に一時的な「現在地」項目を追加・更新して選択状態にする
     const sel = document.getElementById("pointSelect");
