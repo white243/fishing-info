@@ -156,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209ab</div>
+    <div class="header-title">◇ 釣行海況ナビ1210</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -950,17 +950,42 @@ function renderPointSelect() {
 }
 
 function onSelectPoint() {
-  delete document.getElementById("coordInfo").dataset.customLabel;
-  const val = document.getElementById("pointSelect").value;
-  if (val === "gps") return;
+  const coordEl = document.getElementById("coordInfo");
+  const nameInput = document.getElementById("pointNameInput");
+  const sel = document.getElementById("pointSelect");
+  const val = sel.value;
 
+  // 一時項目（現在地・地図指定など）を選んだ場合
+  if (val === "gps") {
+    const optText = sel.options[sel.selectedIndex]?.textContent || "";
+    const label = optText.replace(/^[📍📌]\s*/, "");
+    coordEl.dataset.customLabel = label;
+    updatePointActionButtons();
+
+    if (nameInput && nameInput.dataset.autoFilled !== "false") {
+      nameInput.value = label.replace(/^現在地\s*\(|\)$/g, "");
+      nameInput.dataset.autoFilled = "true";
+    }
+    return;
+  }
+
+  // 登録済み・初期ポイントを選んだ場合
+  delete coordEl.dataset.customLabel;
   const idx = parseInt(val, 10);
   const pt = allPoints[idx];
   updatePointActionButtons();
+
   if (pt) {
     selectedLat = pt.lat;
     selectedLon = pt.lon;
-    syncMapView(); // ★追加：地図が開いていればピンと座標表示も更新
+    syncMapView(); // 地図のピンと緯度・経度表示を更新
+
+    // ★追加：地点名入力欄も選択した地点名に更新（手入力中を除く）
+    if (nameInput && nameInput.dataset.autoFilled !== "false") {
+      nameInput.value = pt.name;
+      nameInput.dataset.autoFilled = "true";
+    }
+
     loadForecast();
   }
 }
