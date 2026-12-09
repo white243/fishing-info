@@ -205,7 +205,7 @@
   <div style="display:flex; align-items:center; gap:8px;">
     <label id="hourlySwWrap" class="hourly-sw">
       <input type="checkbox" id="hourly3dCheck" onchange="toggle3dHourly()">
-      <span>3日目まで1h</span>
+      <span>1時間</span>
     </label>
     <span id="updateTime"></span>
   </div>
@@ -508,7 +508,7 @@ function buildRows(wHourly, mHourly, maxDays, hasProb, sstHourly = null, allow3d
       const dayIndex = Math.round((dayStart - todayStart) / 86400000);
       const hour = dt.getHours();
 
-      const isTarget = (allow3dHourly && dayIndex < 3) ? true : defaultHours.has(hour);
+      const isTarget = (allow3dHourly && dayIndex < 4) ? true : defaultHours.has(hour);
       if (!isTarget) return;
 
       const m = mMap[tStr] || {};
