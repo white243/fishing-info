@@ -685,7 +685,7 @@ async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
 
       // 完全に海上・沿岸（townNameなし）の場合
       const nearName = (nomCity && nomSub && nomCity !== nomSub) ? `${nomCity}${nomSub}` : (nomCity || nomSub);
-      if (nearName) return `${nearName}付近`;
+      if (nearName) return `${nearName}沖`;
     }
   } catch (e) {}
 
