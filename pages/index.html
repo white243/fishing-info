@@ -156,7 +156,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1209c</div>
+    <div class="header-title">◇ 釣行海況ナビ1209d</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -647,10 +647,14 @@ async function fetchPlaceName(lat, lon, fallback = "海上・沿岸") {
       const townName = data.results.lv01Nm || "";
       let cityName = "";
 
-      // muni.js から市区町村名を取得（例："33,岡山県,202,倉敷市" → "倉敷市"）
-      if (muniCd && typeof GSI !== "undefined" && GSI.MUNI_ARRAY && GSI.MUNI_ARRAY[muniCd]) {
-        const parts = GSI.MUNI_ARRAY[muniCd].split(",");
-        cityName = parts[3] || "";
+      // muni.js から市区町村名を取得（5桁ゼロ埋め＋末尾要素の取得で確実に「△△市」を取り出す）
+      if (muniCd && typeof GSI !== "undefined" && GSI.MUNI_ARRAY) {
+        const codeStr = String(muniCd).padStart(5, "0");
+        const rawMuni = GSI.MUNI_ARRAY[codeStr] || GSI.MUNI_ARRAY[String(Number(muniCd))];
+        if (rawMuni) {
+          const parts = rawMuni.split(",");
+          cityName = parts[parts.length - 1] || "";
+        }
       }
 
       const full = `${cityName}${townName}`;
