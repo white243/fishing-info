@@ -165,7 +165,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1211</div>
+    <div class="header-title">◇ 釣行海況ナビ1215</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -383,14 +383,39 @@ function degToDir(deg, wind = null) {
 
 function codeToWeather(code) {
   if (code === null || code === undefined) return "-";
-  if (code === 0) return "快晴";
-  if (code === 1 || code === 2) return "晴れ時々曇り";
-  if (code === 3) return "曇り";
-  if (code === 45 || code === 48) return "霧";
-  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "雨";
-  if ([71, 73, 75, 85, 86].includes(code)) return "雪";
-  if ([95, 96, 99].includes(code)) return "雷雨";
-  return `コード(${code})`;
+  
+  const weatherMap = {
+    0:  "☀️ 快晴",
+    1:  "🌤️ 晴れ",
+    2:  "⛅ 晴時々曇",
+    3:  "☁️ 曇り",
+    45: "🌫️ 霧",
+    48: "🌫️ 濃霧(着氷)",
+    51: "🌦️ 弱い霧雨",
+    53: "🌧️ 霧雨",
+    55: "🌧️ 強い霧雨",
+    56: "🌨️ 氷霧雨(弱)",
+    57: "🌨️ 氷霧雨(強)",
+    61: "🌦️ 小雨",
+    63: "☔ 雨",
+    65: "☔ 強い雨",
+    66: "🌨️ 氷雨(弱)",
+    67: "🌨️ 氷雨(強)",
+    71: "❄️ 小雪",
+    73: "❄️ 雪",
+    75: "☃️ 大雪",
+    77: "❄️ 霧雪",
+    80: "🌦️ にわか小雨",
+    81: "☔ にわか雨",
+    82: "⛈️ 激しい通り雨",
+    85: "🌨️ にわか雪",
+    86: "☃️ 激しいにわか雪",
+    95: "⚡ 雷雨",
+    96: "⛈️ 雹を伴う雷雨",
+    99: "⛈️ 激しい雷雨(雹)"
+  };
+
+  return weatherMap[code] || `❓ コード(${code})`;
 }
 
 function calcIndex(rowWave, wind, gust, wCode, wavePeriod, windWave, swellWave) {
