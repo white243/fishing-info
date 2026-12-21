@@ -30,13 +30,14 @@
   }
   .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .header-title { font-weight: bold; font-size: 16px; }
-  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn-group { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   button, select {
-    padding: 7px 10px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer;
+    padding: 7px 9px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer;
   }
-  select { background: #fff; color: #222; font-weight: bold; flex: 1; min-width: 130px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  select { background: #fff; color: #222; font-weight: bold; flex: 1; min-width: 110px; }
   .btn-sub { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.4); }
-  .btn-sub:active { background: rgba(255,255,255,0.4); }
+  .btn-sub:active:not(:disabled) { background: rgba(255,255,255,0.4); }
   .btn-accent { background: #ff9800; color: #fff; font-weight: bold; }
   .btn-danger { background: #d32f2f; color: #fff; font-weight: bold; }
 
@@ -165,7 +166,7 @@
 
 <header>
   <div class="header-top">
-    <div class="header-title">◇ 釣行海況ナビ1218</div>
+    <div class="header-title">◇ 釣行海況ナビ1221a</div>
     <div class="btn-group">
       <button class="btn-sub" onclick="togglePanel('mapPanel')">◇ 地図[on/off]</button>
       <button class="btn-sub" onclick="getCurrentLocation()">◇ 現在地</button>
@@ -174,6 +175,8 @@
   </div>
   <div class="btn-group">
     <select id="pointSelect" onchange="onSelectPoint()"></select>
+    <button id="btnMoveUp" class="btn-sub" style="display:none;" onclick="moveCustomPoint(-1)" title="上へ移動">↑</button>
+    <button id="btnMoveDown" class="btn-sub" style="display:none;" onclick="moveCustomPoint(1)" title="下へ移動">↓</button>
     <button id="btnRenamePoint" class="btn-sub" style="display:none;" onclick="renameCustomPoint()">名称変更</button>
     <button id="btnDeletePoint" class="btn-danger" style="display:none;" onclick="deleteCustomPoint()">削除</button>
     <button class="btn-accent" onclick="loadForecast()">◇ 更新</button>
@@ -681,11 +684,41 @@ function syncAllPoints() {
 }
 
 function updatePointActionButtons() {
-  const idx = parseInt(document.getElementById("pointSelect").value, 10);
-  const pt = allPoints[idx];
+  const val = document.getElementById("pointSelect").value;
+  const idx = parseInt(val, 10);
+  const pt = !isNaN(idx) ? allPoints[idx] : null;
   const isCustom = pt && !pt.isDefault;
+
+  const btnUp = document.getElementById("btnMoveUp");
+  const btnDown = document.getElementById("btnMoveDown");
+
+  btnUp.style.display = isCustom ? "inline-block" : "none";
+  btnDown.style.display = isCustom ? "inline-block" : "none";
   document.getElementById("btnRenamePoint").style.display = isCustom ? "inline-block" : "none";
   document.getElementById("btnDeletePoint").style.display = isCustom ? "inline-block" : "none";
+
+  if (isCustom) {
+    btnUp.disabled = (idx <= 0);
+    btnDown.disabled = (idx >= customPoints.length - 1);
+  }
+}
+
+function moveCustomPoint(dir) {
+  const sel = document.getElementById("pointSelect");
+  const idx = parseInt(sel.value, 10);
+  if (isNaN(idx) || idx < 0 || idx >= customPoints.length) return;
+
+  const targetIdx = idx + dir;
+  if (targetIdx < 0 || targetIdx >= customPoints.length) return;
+
+  const temp = customPoints[idx];
+  customPoints[idx] = customPoints[targetIdx];
+  customPoints[targetIdx] = temp;
+
+  syncAllPoints();
+  renderPointSelect();
+  sel.selectedIndex = targetIdx;
+  updatePointActionButtons();
 }
 
 // ★改善：緯度・経度から「△△市〇〇町」を確実に取得する共通関数
